@@ -68,3 +68,50 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ── 采样用机凭据：借用申请、设备权限与设备读数 ──
+
+export type DevicePermission = {
+  device_id: number
+  设备编号: string
+  设备类型: string
+  安装位置: string
+  active: EntryRow | null
+  pending_requests: EntryRow[]
+  history: EntryRow[]
+}
+
+export async function submitBorrowRequest(
+  values: Record<string, string>,
+): Promise<ActionResult & { entry?: EntryRow }> {
+  const response = await request('/api/cross/device/borrow-request', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}
+
+export async function listDevicePermissions(): Promise<{ items: DevicePermission[]; total: number }> {
+  const response = await request('/api/cross/device/permissions')
+  if (!response.ok) throw new Error('设备权限读取失败')
+  return await response.json()
+}
+
+export async function listDeviceCredentials(
+  deviceKey: string,
+): Promise<{ 设备编号: string; active: EntryRow | null; items: EntryRow[]; total: number }> {
+  const response = await request(`/api/cross/device/${encodeURIComponent(deviceKey)}/credentials`)
+  if (!response.ok) throw new Error('用机凭据读取失败')
+  return await response.json()
+}
+
+export async function registerDeviceReading(
+  credentialId: number,
+  values: Record<string, string>,
+): Promise<ActionResult & { entry?: EntryRow }> {
+  const response = await request('/api/cross/water-sample/device-reading', {
+    method: 'POST',
+    body: JSON.stringify({ credential_id: credentialId, values }),
+  })
+  return await response.json()
+}

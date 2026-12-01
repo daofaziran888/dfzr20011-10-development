@@ -10,6 +10,7 @@ from app.services.weather import WeatherService
 from app.services.photo import PhotoService
 from app.services.pollution import PollutionService
 from app.services.device import DeviceService
+from app.services.device_credential import DeviceCredentialService
 from app.services.offline_sync import OfflineSyncService
 from app.services.dispatch import DispatchService
 from app.services.report import ReportService
@@ -30,6 +31,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "photo": PhotoService(),
     "pollution": PollutionService(),
     "device": DeviceService(),
+    "device_credential": DeviceCredentialService(),
     "offline_sync": OfflineSyncService(),
     "dispatch": DispatchService(),
     "report": ReportService(),

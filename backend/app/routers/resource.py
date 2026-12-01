@@ -16,6 +16,7 @@ from app.services.offline_sync import OfflineSyncService
 from app.services.patrol_route import PatrolRouteService
 from app.services.pollution import PollutionService
 from app.services.water_sample import WaterSampleService
+from app.services.device_credential import DeviceCredentialService
 from app.services.photo import PhotoService
 from app.services.species import SpeciesService
 from app.services.marker import MarkerService
@@ -186,6 +187,59 @@ def link_species_to_route(species_id: int, route_id: int = Query(...)) -> Action
         return ActionResult(ok=False, message="物种记录或路线不存在")
     store.link_species_to_route(species_id, route_id)
     return ActionResult(ok=True, message="物种记录已关联到巡护路线")
+
+
+# ═══════════════════════════════════════════════════════
+# 采样用机凭据：借用申请、班次归属核验与设备读数登记
+# ═══════════════════════════════════════════════════════
+
+@router.post("/cross/device/borrow-request")
+def submit_borrow_request(payload: dict[str, Any]) -> ActionResult:
+    """手机设备页提交监测仪借用申请（含交班签收），按幂等键去重。"""
+    values = payload.get("values", payload)
+    if not isinstance(values, dict):
+        return ActionResult(ok=False, message="借用申请数据格式错误")
+    svc = DeviceCredentialService()
+    entry, missing = svc.create_entry(values)
+    if missing:
+        return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
+    return ActionResult(ok=True, message="借用申请已登记，待现场确认", entry=entry)
+
+
+@router.get("/cross/device/permissions")
+def device_permissions() -> dict[str, Any]:
+    """设备端查看每台仪器当前持有效限的班次人员、待确认申请与凭据历史。"""
+    svc = DeviceCredentialService()
+    items = svc.device_permissions()
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/cross/device/{device_id}/credentials")
+def device_credentials(device_id: str) -> dict[str, Any]:
+    """按设备记录ID或设备编号查询同台仪器的全部用机凭据（生效/待确认/已失效）。"""
+    svc = DeviceCredentialService()
+    device = store.find("device", int(device_id)) if device_id.isdigit() else None
+    device_no = device["设备编号"] if device else device_id
+    items = svc.credential_history(device_no)
+    active = svc.active_credential(device_no)
+    return {
+        "设备编号": device_no,
+        "active": active,
+        "items": items,
+        "total": len(items),
+    }
+
+
+@router.post("/cross/water-sample/device-reading")
+def register_device_reading(payload: dict[str, Any]) -> ActionResult:
+    """水质采样凭采样用机凭据接收手机送来的设备读数：生效班次出正式记录，其余待核。"""
+    credential_id = payload.get("credential_id")
+    values = payload.get("values", {})
+    if not isinstance(credential_id, int) or not isinstance(values, dict):
+        return ActionResult(ok=False, message="参数错误：需要 credential_id 与 values")
+    svc = WaterSampleService()
+    entry, message = svc.register_device_reading(values, credential_id)
+    return ActionResult(ok=entry is not None, message=message, entry=entry)
 
 
 # ═══════════════════════════════════════════════════════

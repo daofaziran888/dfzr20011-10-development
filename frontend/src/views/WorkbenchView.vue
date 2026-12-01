@@ -32,6 +32,15 @@
       </span>
     </p>
 
+    <!-- 监测设备页：确认借用申请、查看谁持有效限 -->
+    <DevicePermissionPanel v-if="meta.key === 'device'" class="module-panel" @changed="reload" />
+
+    <!-- 采样用机凭据页：现场确认借用/交班 -->
+    <DeviceCredentialPanel v-if="meta.key === 'device_credential'" class="module-panel" @changed="reload" />
+
+    <!-- 水质采样页：凭用机凭据接收手机送来的设备读数 -->
+    <DeviceReadingPanel v-if="meta.key === 'water_sample'" class="module-panel" @changed="reload" />
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -109,6 +118,9 @@ import {
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
 import { enqueueOffline, isOnline, getOfflineQueue, syncOfflineQueue } from '@/utils/offline-queue'
+import DevicePermissionPanel from './DevicePermissionPanel.vue'
+import DeviceCredentialPanel from './DeviceCredentialPanel.vue'
+import DeviceReadingPanel from './DeviceReadingPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -123,9 +135,10 @@ const createValues = ref<Record<string, string>>({})
 const onlineStatus = ref(isOnline())
 const offlineQueueCount = ref(0)
 const hasOfflineQueue = computed(() => offlineQueueCount.value > 0)
+const pendingStatus = computed(() => (meta.key === 'water_sample' ? '待核' : meta.statuses[1]))
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
+  { label: meta.metrics[1], value: rows.value.filter((row) => String(row.status) === pendingStatus.value).length },
   {
     label: meta.metrics[2],
     value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
